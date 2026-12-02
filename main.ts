@@ -1,212 +1,173 @@
-import*as fs from'node:fs'
-const input=process.env.MAKEFUN_INPUT_DIR??'/input',output=process.env.MAKEFUN_OUTPUT_DIR??'/output'
-const key=s=>32*s.slice(1)+s.charCodeAt(0)-64
-const range=Array.isArray,floor=Math.floor,trunc=Math.trunc
-const type=x=>(typeof x)[0]
-const fail=(e='VALUE!')=>{throw{e:'#'+e}}
-const safe=(f,x)=>{try{return f(x)}catch(e){if(e.e)return e;throw e}}
-const finite=x=>Number.isFinite(x)?x:fail('NUM!')
-const flags=['FALSE','TRUE']
-function bool(x){
-if(type(x)!='s')return x!==null&&x!==false&&x!==0
-const i=flags.indexOf(x.toUpperCase())
-return i<0?fail():i
-}
-function order(a,b){
-const rank=x=>'nsb'.indexOf(type(x))
-if(a!==null&&b!==null&&type(a)!=type(b))return Math.sign(rank(a)-rank(b))
-if(type(a??b)=='s'){a=a?.toLowerCase()??'';b=b?.toLowerCase()??''}
+import*as f from'fs'
+const K=s=>(s=s.replace(/\$/g,''),32*s.slice(1)+s.charCodeAt()-64)
+const A=Array.isArray,F=Math.floor,I=Math.trunc,T=x=>'nsb'.indexOf((typeof x)[0])
+const e='#DIV/0! #VALUE! #REF! #NAME? #N/A #NUM! #CIRC!'.split(' ').map(e=>({e}))
+const E=(i=1)=>{throw e[i]}
+const S=(f,x,b)=>{try{return f(x,b)}catch(e){if(!e.e)throw e;return e}}
+const J=x=>Number.isFinite(x)?x:E(5),B=['FALSE','TRUE']
+const V=(s,x=s)=>s==B[1]||s!=B[0]&&x
+const U=x=>T(x)==1?+(V(x.toUpperCase(),null)??E()):+(x!=null&&x!=0)
+function D(a,b){
+const r=T(a),s=T(b)
+if(r>=0&&s>=0&&r!=s)return Math.sign(r-s)
+if(r==1||s==1){a=(a??'').toLowerCase();b=(b??'').toLowerCase()}
 return (a>b)-(a<b)
 }
-const names='SUM AVERAGE MIN MAX COUNT CONCAT IF INDEX MATCH VLOOKUP LEFT RIGHT LEN DATE YEAR MONTH DAY'.split(' ')
-const token=/(\d+(?:\.\d+)?)|("(?:[^"]|"")*")|(\$?[A-Z]\$?[1-9]\d{0,2}(?::\$?[A-Z]\$?[1-9]\d{0,2})?)(?![\w.(])|([a-zA-Z_][\w.]*)|(<>|<=|>=|[-+*/^&=<>%(),])/g
-function workbook(source){
-const cells=[],deps=[],refs=[]
-function get(k){
-const v=cells[k]
-return type(v)=='f'?cells[k]=safe(v)??0:v??null
-}
-function read(v){
-if(type(v)=='f')v=v()
-else if(range(v))v=v[0]?fail():get(v[1][0])
+const H='SUM AVERAGE MIN MAX COUNT CONCAT IF INDEX MATCH VLOOKUP LEFT RIGHT LEN DATE YEAR MONTH DAY'.split(' ')
+const L=/(\d+(?:\.\d+)?)|("(?:[^"]|"")*")|(\$?[A-Z]\$?[1-9]\d{0,2})(?![\w.(])|([a-zA-Z_][\w.]*)|(<>|[<>]=?|[-+*/^&=%(),:])/g
+function W(s){
+const c=[],d=[],l=[]
+const G=k=>c[k]?.call?c[k]=S(c[k])??0:c[k]??null
+function R(v){
+v=v?.call?v():A(v)?v.w?E():G(v[0]):v
 if(v?.e)throw v
 return v
 }
-function text(x){
-x=read(x)
-return type(x)=='n'?''+(+x.toPrecision(15)):type(x)=='b'?flags[+x]:x??''
+function X(x){
+x=R(x)
+return !T(x)?''+ +x.toPrecision(15):T(x)==2?B[+x]:x??''
 }
-function num(x){
-x=read(x)
-if(type(x)!='s')return +x
+function N(x,b){
+x=R(x)
+if(T(x)!=1)return b&&x===null?x:+x
 const m=/^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*(%?)\s*$/i.exec(x)
-return m?m[1]/(m[2]?100:1):fail()
+return m?m[1]/(m[2]?100:1):E()
 }
-function binary(op,a,b){
-if(op=='&')return text(a)+text(b)
-if('<=>'.includes(op[0]))return op.includes('<=>'[order(read(a),read(b))+1])
-const x=num(a),y=num(b)
-if(op=='^'&&x===0&&y<=0)return fail(y===0?'NUM!':'DIV/0!')
-if(op=='/'&&y===0)fail('DIV/0!')
-return finite(op=='+'?x+y:op=='-'?x-y:op=='*'?x*y:op=='/'?x/y:Math.pow(x,y))
+function O(k,a,b){
+if(k=='&')return X(a)+X(b)
+if('<=>'.includes(k[0]))return k.includes('<=>'[D(R(a),R(b))+1])
+const x=N(a),y=N(b)
+return J(k=='+'?x+y:k=='-'?x-y:k=='*'?x*y:k=='/'?y===0?E(0):x/y:x===0&&y<=0?E(y===0?5:0):x**y)
 }
-function aggregate(k,args){
-let total=k==5?'':0,count=0
-const apply=k==4?safe:(fn,value)=>fn(value)
-for(const x of args){
-const ref=range(x)
-for(const cell of ref?x[1]:[x]){
-let v=ref?get(cell):apply(read,cell)
-if(k==5){total+=text(v);continue}
-if(ref){if(k!=4&&v?.e)throw v}
-else if(k!=4||v!==null)v=apply(num,v)
-if(type(v)!='n')continue
-if(k<2)total+=v
-else if(!count||k==2&&v<total||k==3&&v>total)total=v
-count++
+function C(k,a){
+if(k<6){
+if(k<0)E(3)
+let s=k==5?'':0,n=0
+for(const x of a)for(const j of A(x)?x:[x]){
+const v=A(x)?G(j):k==4?S(N,j,1):k==5?j:N(j)
+if(k==5)s+=X(v)
+else if(!T(k==4?v:R(v))){
+if(k<2)s+=v
+else if(!n||(k==2?v<s:v>s))s=v
+n++
 }
 }
-if(k==4)return count
-if(k==1)return count?finite(total/count):fail('DIV/0!')
-return k==0?finite(total):total
+return k<2?J(k?n?s/n:E(0):s):k==4?n:s
 }
-function call(k,args){
-if(k<0)fail('NAME?')
-if(k<6)return aggregate(k,args)
-const n=args.length
-const min=+'22231113111'[k-6]
-if(n<min||n>min+(k<12))fail()
-const [first,second,third,fourth]=args
-if(k==6)return bool(read(first))?read(second):n==3?read(third):false
-const int=x=>trunc(num(x))
+const n=a.length,m=+'22231113111'[k-6],[p,q,r=false,s=true]=a
+if(n<m||n>m+(k<12))E()
+if(k==6)return R(U(R(p))?q:r)
+const i=x=>I(N(x))
 if(k<10){
-const x=k==7?null:read(first)
-if(k!=7&&x===null)fail('N/A')
-const a=k==7?first:second
-if(!range(a))fail()
-const [width,keys]=a,w=width||1,h=keys.length/w
-let row=0,col=0
-if(k==7){
-row=int(second)-1
-if(n==3)col=int(third)-1
-else if(h==1&&w>1){col=row;row=0}
-}else if(k==9)col=int(third)-1
-const t=k==8&&n==3?int(third):k==9&&n==4?+bool(read(fourth)):1
-if(row<0||col<0)fail()
-if(row>=h||col>=w)fail('REF!')
-if(k==7)return get(keys[w*row+col])
-if(k==8&&w>1&&h>1)fail('N/A')
-let found=-1
-for(let j=0;j<keys.length;j+=k==9?w:1){
-const v=get(keys[j])
-if(v===null||type(v)!=type(x))continue
-const c=order(v,x)
-if(t===0&&c)continue
-if(t!==0&&(t>0?c>0:c<0))break
-found=j
+const x=k==7?0:R(p),l=k==7?p:q
+if(x===null)E(4)
+if(!A(l))E()
+const w=l.w||1,h=l.length/w
+let b=k==7?i(q)-1:0,c=k!=8&&n>2?i(r)-1:0,f=-1
+if(k==7&&n==2&&h==1)c=b,b=0
+const t=k==8&&n==3?i(r):k==9?U(R(s)):1
+if(b<0||c<0)E()
+if(b>=h||c>=w)E(2)
+if(k==7)return G(l[w*b+c])
+if(k==8&&w>1&&h>1)E(4)
+for(let j=0,v;j<l.length;j+=k==9?w:1)if(T(v=G(l[j]))==T(x)){
+const o=D(v,x)
+if(t===0&&o)continue
+if(t>0?o>0:o<0)break
+f=j
 if(t===0)break
 }
-if(found<0)fail('N/A')
-return k==8?found+1:get(keys[found+col])
+return f<0?E(4):k==8?f+1:G(l[f+c])
 }
 if(k<13){
-const s=text(first)
-if(k==12)return s.length
-const len=n==2?int(second):1
-if(len<0)fail()
-return k==10?s.slice(0,len):len===0?'':s.slice(-len)
+const x=X(p)
+if(k==12)return x.length
+const l=n==2?i(q):1
+return l<0?E():k==10?x.slice(0,l):l===0?'':x.slice(-l)
 }
-let s=num(first)
+let z
 if(k==13){
-let y=trunc(s),m=int(second),d=int(third)
-if(y<1900||y>9999)fail('NUM!')
-m=y*12+(m-1)
-y=floor(m/12)
-m=m-y*12+1
+let y=i(p),m=i(q)-1,d=i(r)-1
+if(y<1900||y>9999)E(5)
+m+=12*y
+y=F(m/12)
+m=m-12*y+1
 y-=m<=2
-const era=floor(y/400),days=floor((153*(m+(m>2?-3:9))+2)/5)+1-1
-y-=era*400
-s=era*146097+(y*365+floor(y/4)-floor(y/100)+days)-719468+(d-1)+25569
-}else s=floor(s)
-if(s<61||s>2958465)fail('NUM!')
-if(k==13)return s
-const d=new Date((s-25569)*864e5)
-return k==14?d.getUTCFullYear():k==15?d.getUTCMonth()+1:d.getUTCDate()
+const e=F(y/400),j=F((153*(m+(m>2?-3:9))+2)/5)+1-1
+y-=400*e
+z=146097*e+(365*y+F(y/4)-F(y/100)+j)-719468+d+25569
+}else z=F(N(p))
+return z<61||z>2958465?E(5):k==13?z:new Date((z-25569)*864e5)['getUTC'+['FullYear','Month','Date'][k-14]]()+(k==15)
 }
-function parse(s,refs){
-const tokens=[...s.matchAll(token)]
+function P(s,d){
+const t=[...s.matchAll(L)]
 let i=0
-const op=()=>tokens[i]?.[5]
-function expr(min=0){
-const [,n,t,r,w,prefix]=tokens[i++]
+const o=()=>t[i]?.[5]
+function p(h=0){
+const [,n,s,r,w,k]=t[i++]
 let a
 if(n)a=+n
-else if(t)a=t.slice(1,-1).replaceAll('""','"')
+else if(s)a=s.slice(1,-1).replaceAll('""','"')
 else if(r){
-let [p,q]=r.replace(/\$/g,'').split(':').map(key)
-const keys=[]
-let width=0
-if(q){
-if(p>q)[p,q]=[q,p]
-const skew=(p&31)-(q&31)
-if(skew>0){p-=skew;q+=skew}
-width=((q-p)&31)+1
-for(;p<=q;p+=32)for(let c=0;c<width;c++)keys.push(p+c)
-}else keys.push(p)
-refs.push(...keys)
-a=[width,keys]
+let x=K(r)
+if(o()==':'){
+let y=K(t[++i][3])
+i++
+if(x>y)[x,y]=[y,x]
+const j=(x&31)-(y&31)
+if(j>0)x-=j,y+=j
+a=[]
+a.w=((y-x)&31)+1
+for(;x<=y;x+=32)for(let j=0;j<a.w;j++)a.push(x+j)
+}else a=[x]
+d.push(...a)
 }else if(w){
-const name=w.toUpperCase()
-if(op()=='('){
-const args=[],fn=names.indexOf(name)
+const s=w.toUpperCase()
+if(o()=='('){
+const b=[]
 i++
-if(op()!=')')do args.push(expr());while(op()==','&&++i)
+if(o()!=')')do b.push(p());while(o()==','&&++i)
 i++
-a=()=>call(fn,args)
-}else a=name=='TRUE'?true:name=='FALSE'?false:()=>fail('NAME?')
-}else if(prefix=='('){a=expr();i++}
-else{
-const x=expr(6)
-a=prefix=='+'?()=>read(x):()=>-num(x)
+a=()=>C(H.indexOf(s),b)
+}else a=V(s,e[3])
+}else{
+const x=p(k=='('?0:6)
+a=k=='('?(i++,x):()=>k=='+'?R(x):-N(x)
 }
-let o,p
-while((o=op())&&(p='0001223345'['=<>&+-*/^%'.indexOf(o[0])])>=min){
-i++
-const x=a
-if(o=='%')a=()=>num(x)/100
-else{
-const op=o,y=expr(+p+1)
-a=()=>binary(op,x,y)
-}
+let j
+while((j='0001223345'['=<>&+-*/^%'.indexOf(o()?.[0])])>=h){
+const x=a,k=t[i++][5],y=k=='%'?0:p(+j+1)
+a=()=>k=='%'?N(x)/100:O(k,x,y)
 }
 return a
 }
-return expr()
+return p()
 }
-for(const [,ref,s] of source.matchAll(/(?:^|\n)([A-Z]\d+)\t([^\n]*)/g)){
-const k=key(ref)
-if(s[0]=='='){
-refs.push(ref)
-const tree=parse(s.slice(1),deps[k]=[])
-cells[k]=()=>read(tree)
+for(const [,r,b,t] of s.matchAll(/^([A-Z]\d+)\t(['=]?)([^\n]*)/gm)){
+const k=K(r)
+if(b=='='){
+l.push(r)
+const x=P(t,d[k]=[])
+c[k]=()=>R(x)
 }else{
-cells[k]=s[0]=="'"?s.slice(1):s=='TRUE'?true:s=='FALSE'?false:/^-?\d+(\.\d+)?$/.test(s)?+s:s
-delete deps[k]
+c[k]=b?t:/^-?\d+(\.\d+)?$/.test(t)?+t:V(t)
+delete d[k]
 }
 }
-const formulas=Object.keys(deps).map(Number),seen=[]
-for(const k of formulas)deps[k]=deps[k].filter(j=>deps[j])
-for(const k of formulas){
-const reaches=j=>j==k||seen[j]!=k&&(seen[j]=k,deps[j].some(reaches))
-if(deps[k].some(reaches))cells[k]={e:'#CIRC!'}
+const z=[]
+for(const k in d)d[k]=d[k].filter(j=>d[j])
+for(const k in d){
+const r=j=>j==k||z[j]!=k&&(z[j]=k,d[j].some(r))
+if(d[k].some(r))c[k]=e[6]
 }
-return refs.map(r=>{
-const v=get(key(r))
-return r+'\t'+(v?.e??(type(v)=='s'?JSON.stringify(v):type(v)=='b'?flags[+v]:v??0))+'\n'
+return l.map(r=>{
+const v=G(K(r))
+return r+'\t'+(v?.e??(T(v)==1?JSON.stringify(v):T(v)==2?B[+v]:v??0))+'\n'
 }).join('')
 }
-for(const id of fs.readdirSync(input).sort()){
-const dir=output+'/'+id
-fs.mkdirSync(dir,{recursive:true})
-fs.writeFileSync(dir+'/values.txt',workbook(fs.readFileSync(input+'/'+id+'/workbook.txt','utf8')))
+const {MAKEFUN_INPUT_DIR:i='/input',MAKEFUN_OUTPUT_DIR:o='/output'}=process.env
+for(const d of f.readdirSync(i)){
+const p=o+'/'+d
+f.mkdirSync(p,{recursive:true})
+f.writeFileSync(p+'/values.txt',W(f.readFileSync(i+'/'+d+'/workbook.txt','utf8')))
 }
